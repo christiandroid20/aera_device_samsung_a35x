@@ -1,7 +1,6 @@
 #
 # Copyright (C) 2024 The Android Open Source Project
 # Copyright (C) 2024 The TWRP Open Source Project
-#
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -20,169 +19,92 @@ TARGET_2ND_CPU_ABI := armeabi-v7a
 TARGET_2ND_CPU_ABI2 := armeabi
 TARGET_2ND_CPU_VARIANT := cortex-a55
 
-# Bootloader
+# Samsung Exynos 1380 platform
 TARGET_SOC := s5e8835
 TARGET_BOOTLOADER_BOARD_NAME := s5e8835
+TARGET_BOARD_PLATFORM := erd8835
 TARGET_NO_BOOTLOADER := true
 TARGET_NO_RADIOIMAGE := true
-TARGET_USES_UEFI := true
 
-# Platform
-TARGET_BOARD_PLATFORM := $(PRODUCT_PLATFORM)
-
-# Kernel
-TARGET_KERNEL_ARCH := $(TARGET_ARCH)
+# Kernel and matching firmware-derived components.
+TARGET_KERNEL_ARCH := arm64
 BOARD_KERNEL_IMAGE_NAME := Image
 TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/$(BOARD_KERNEL_IMAGE_NAME)
 TARGET_PREBUILT_DTB := $(DEVICE_PATH)/prebuilt/dtb.img
-BOARD_INCLUDE_RECOVERY_DTBO := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
-# gzip para reducir recovery.img: superaba BOARD_RECOVERYIMAGE_PARTITION_SIZE por 3,678,208 bytes.
-BOARD_RAMDISK_USE_LZ4 := false
 
-BOARD_BOOT_HEADER_VERSION := 2
-BOARD_KERNEL_BASE := 0x10000000
-BOARD_KERNEL_CMDLINE := bootconfig buildtime_bootconfig=enable loop.max_part=7
+# The supplied A35 boot image examined for this port used header v4.
+# Keep the value explicit so mkbootimg and the recovery core agree.
+BOARD_BOOT_HEADER_VERSION := 4
 BOARD_KERNEL_PAGESIZE := 4096
-BOARD_KERNEL_OFFSET := 0x00008000
-BOARD_RAMDISK_OFFSET := 0x00000000
-BOARD_KERNEL_TAGS_OFFSET := 0x00000000
-BOARD_DTB_OFFSET := 0x00000000
-
-BOARD_MKBOOTIMG_ARGS := --kernel_offset $(BOARD_KERNEL_OFFSET)
-BOARD_MKBOOTIMG_ARGS += --ramdisk_offset $(BOARD_RAMDISK_OFFSET)
-BOARD_MKBOOTIMG_ARGS += --tags_offset $(BOARD_KERNEL_TAGS_OFFSET)
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_MKBOOTIMG_ARGS += --pagesize $(BOARD_KERNEL_PAGESIZE)
-BOARD_MKBOOTIMG_ARGS += --board "SRPWK02A003"
-BOARD_MKBOOTIMG_ARGS += --dtb $(TARGET_PREBUILT_DTB)
-BOARD_MKBOOTIMG_ARGS += --dtb_offset $(BOARD_DTB_OFFSET)
 
-BOARD_ROOT_EXTRA_FOLDERS := \
-    carrier \
-    efs \
-    optics \
-    prism \
-    spu \
-    system_dlkm
+# The stock kernel, DTB and DTBO must come from the same firmware build.
+# Do not mix prebuilt components from different firmware revisions.
 
-# SELinux
-BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
-
-# Android Verified Boot
-BOARD_AVB_ENABLE := false
-
-# Properties
-TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
-
-# Partitions
+# Device partitions
 BOARD_FLASH_BLOCK_SIZE := 262144
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_DTBOIMG_PARTITION_SIZE := 8388608
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 33554432
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 100663296
 
+# Filesystems
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true
+TARGET_USES_MKE2FS := true
 
 # Dynamic partitions
 BOARD_SUPER_PARTITION_SIZE := 12582912000
 BOARD_SUPER_PARTITION_GROUPS := group_basic
 BOARD_GROUP_BASIC_SIZE := 12578717696
-# system_dlkm is exposed by the stock fstab but is not supported by
-# this SHRP build system's BOARD_GROUP_BASIC_PARTITION_LIST validator.
 BOARD_GROUP_BASIC_PARTITION_LIST := system odm product vendor vendor_dlkm
 
 BOARD_PARTITION_LIST := $(call to-upper, $(BOARD_GROUP_BASIC_PARTITION_LIST))
 $(foreach p, $(BOARD_PARTITION_LIST), $(eval BOARD_$(p)IMAGE_FILE_SYSTEM_TYPE := erofs))
 $(foreach p, $(BOARD_PARTITION_LIST), $(eval TARGET_COPY_OUT_$(p) := $(call to-lower, $(p))))
 
-# Encryption
+# SELinux
+BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
+
+# AVB
+BOARD_AVB_ENABLE := false
+
+# Vendor properties
+TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
+
+# Encryption: enabled for the first A35 bring-up build. Successful compilation
+# does not prove that KeyMint/TEEGRIS decryption works on-device.
 BOARD_USES_METADATA_PARTITION := true
-# VERIFICAR (Android 16): estos PLATFORM_* son del port 12.1; el build system de 16.0
-# los define vía release config y puede rechazarlos o ignorarlos.
-PLATFORM_VERSION := 99.87.36
-PLATFORM_VERSION_LAST_STABLE := $(PLATFORM_VERSION)
-PLATFORM_SECURITY_PATCH := 2099-12-31
-BOOT_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
-# Must match the stock A35 vendor firmware used for encrypted /data.
-VENDOR_SECURITY_PATCH := 2025-04-01
-# RIESGO (wiki AERA): KeyMint debe arrancar con las propiedades de OS/patch del ROM
-# realmente instalado, no con valores fijos o placeholder (2099-12-31 / 2025-04-01 aquí):
-# puede causar upgrades inválidos de keyblob. Ver docs/PORTING_NOTES.md.
+TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO_FBE := true
+TW_INCLUDE_FBE_METADATA_DECRYPT := true
+TW_FORCE_KEYMASTER_VER := false
 
 # Recovery
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 RECOVERY_SDCARD_ON_DATA := true
 
-# Use mke2fs to create ext4 images
-TARGET_USES_MKE2FS := true
+# AERA-specific options supported by the AERA device-tree examples.
+AERA_INCLUDE_CRYPTO := true
+AERA_INCLUDE_CRYPTO_FBE := true
+AERA_INCLUDE_FBE_METADATA_DECRYPT := true
+AERA_EXCLUDE_DEFAULT_USB_INIT := true
+AERA_THEME := portrait_hdpi
+AERA_BRIGHTNESS_PATH := "/sys/class/backlight/panel/brightness"
+AERA_MAX_BRIGHTNESS := 510
+AERA_DEFAULT_BRIGHTNESS := 128
+AERA_FRAMERATE := 120
 
-# TWRP specific build flags
-TW_THEME := portrait_hdpi
-TW_BRIGHTNESS_PATH := "/sys/class/backlight/panel/brightness"
-TW_MAX_BRIGHTNESS := 510
-TW_DEFAULT_BRIGHTNESS := 128
-TW_FRAMERATE := 120
-TW_NO_REBOOT_BOOTLOADER := true
-TW_HAS_DOWNLOAD_MODE := true
-TW_USE_SERIALNO_PROPERTY_FOR_DEVICE_ID := true
-TW_BACKUP_EXCLUSIONS := /data/fonts/files
-# Keep only the default recovery language to reduce recovery.img size.
-# Enable TW_EXTRA_LANGUAGES again only if the image fits the recovery partition.
-# TW_EXTRA_LANGUAGES := true
+# Recovery utilities
 TW_EXCLUDE_APEX := true
 TW_NO_EXFAT_FUSE := true
-TW_EXCLUDE_DEFAULT_USB_INIT := true
-# A35x encrypted /data diagnostic build.
-# Enable TWRP/SHRP crypto, FBE and metadata decryption so runtime failures
-# are observable. Keep automatic Keymaster version override disabled.
-TW_INCLUDE_CRYPTO := true
-TW_INCLUDE_CRYPTO_FBE := true
-TW_INCLUDE_FBE_METADATA_DECRYPT := true
-TW_FORCE_KEYMASTER_VER := false
-
-# AERA (nombres del wiki: https://aera-recovery.com/wiki/)
-# VERIFICAR contra el árbol de referencia (infiniti/lighthouse): el wiki dice que
-# BoardConfig.mk lleva hardware y ajustes tempranos de build/Soong, y que
-# device.mk / aera_<device>.mk llevan configuración de producto.
-# AERA_INCLUDE_CRYPTO se exporta también en vendorsetup.sh.
-AERA_INCLUDE_CRYPTO := true
-# Solo válido si el árbol aporta el USB init de reemplazo (aquí: init.recovery.usb.rc).
-AERA_EXCLUDE_DEFAULT_USB_INIT := true
-TW_ENABLE_FS_COMPRESSION := true
-# Optional filesystem support removed to reduce recovery.img size.
-# TW_INCLUDE_NTFS_3G := true
 TW_INCLUDE_RESETPROP := true
-TW_INCLUDE_REPACKTOOLS := true # Required by postrecoveryboot.sh (magiskboot)
+TW_INCLUDE_REPACKTOOLS := true
 TW_INCLUDE_LPDUMP := true
 TW_INCLUDE_LPTOOLS := true
 
-# --- Legacy SHRP (desactivado en el port a AERA; SHRP_* no son opciones de AERA) ---
-# SHRP_DEVICE_CODE := a35x
-# SHRP_PATH := device/samsung/$(SHRP_DEVICE_CODE)
-# SHRP_MAINTAINER := ChristyGaming18
-# SHRP_REC_TYPE := Treble
-# SHRP_DEVICE_TYPE := A/B
-# SHRP_REC := "/dev/block/bootdevice/by-name/recovery"
-# SHRP_HAS_RECOVERY_PARTITION := true
-# SHRP_AB := true
-# SHRP_EDL_MODE := 1
-# SHRP_INTERNAL := "/sdcard"
-# SHRP_EXTERNAL := "/external_sd"
-# SHRP_OTG := "/usb_otg"
-# SHRP_FLASH := 1
-# SHRP_STATUSBAR_RIGHT_PADDING := 58
-# SHRP_STATUSBAR_LEFT_PADDING := 58
-# SHRP_NOTCH := true
-# SHRP_EXPRESS := true
-# SHRP_EXPRESS_USE_DATA := true
-# SHRP_DARK := true
-# SHRP_CUSTOM_FLASHLIGHT := true
-# SHRP_FONP_1 := "/sys/devices/virtual/camera/flash/rear_flash"
-# SHRP_FLASH_MAX_BRIGHTNESS := 200
-
-# Identidad de la versión mostrada en la UI (Android.mk del core hace:
-# -DTW_DEVICE_VERSION='"-$(TW_DEVICE_VERSION)"' -> queda "<base>-ChristyGaming18")
-TW_DEVICE_VERSION := ChristyGaming18
+# Do not enable optional WLAN, mobile-data, root-manager or fingerprint
+# features until their device-specific drivers and dependencies are supplied.
