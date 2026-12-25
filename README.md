@@ -1,65 +1,101 @@
 # AERA Recovery — Samsung Galaxy A35 5G (SM-A356E)
 
-> **Status: clean AERA port workspace — not yet build-ready, not compiled, and not tested on-device.**
+> **Status: experimental device bring-up. The tree has not yet been compiled or boot-tested on the A35.**
 
-This repository is reserved for an independent **AERA Recovery 16.0** device port for the Samsung Galaxy A35 5G (`a35x`). It is intentionally kept separate from the existing SHRP project.
+Independent AERA Recovery 16.0 device port for the Samsung Galaxy A35 5G (a35x, SM-A356E, Exynos 1380).
 
-At this stage, this repository contains documentation only. No speculative device configuration, copied build files, proprietary binaries, or unverified recovery scripts are included.
+This repository contains device configuration and firmware-derived inputs. A successful Android build is not evidence that recovery boots or that encrypted userdata can be decrypted.
 
-## What is already known
+## Current contents
 
-| Item | Current evidence |
-|---|---|
-| Target model | Samsung Galaxy A35 5G — SM-A356E |
-| Device family / codename | `a35x` |
-| SoC | Samsung Exynos 1380 |
-| Platform identifiers seen in the existing device work | `s5e8835` / `erd8835` |
-| Existing recovery development base | A separate A35X SHRP device-tree effort, initially adapted from an A54X recovery tree |
-| Stock boot container examined for the A35X work | Android boot image header v4; 4096-byte page size |
-| Extracted ARM64 kernel payload from that supplied boot image | 38,246,912 bytes |
-| SHA-256 of that extracted kernel payload | `7617639544b7be8c8209cac9644553ba795e7b27d5f51cc0fad2505a976349e1` |
-| Ramdisk in that supplied boot image | 0 bytes |
+- AERA product and device configuration: **twrp_a35x.mk**, **aera_a35x.mk**, **device.mk**, **BoardConfig.mk**.
+- Recovery partition map: **recovery.fstab**.
+- Firmware-derived kernel inputs: **prebuilt/Image**, **prebuilt/dtb.img**, **prebuilt/dtbo.img**.
+- Device recovery init files and kernel modules under **recovery/root/**.
+- Native build helper: **tools/build-aera.sh**.
 
-These values describe the supplied boot image that was examined during the earlier A35X recovery work. They do **not** prove that its kernel, DTB, DTBO, vendor modules, or firmware components are interchangeable with every installed firmware revision. Verify provenance and compatibility against the exact device firmware before using them.
+The prebuilt kernel, DTB, DTBO and modules must all match the exact firmware release being targeted. Do not mix components from different firmware builds.
 
-## Existing recovery work — kept separate
+## Native build on Linux
 
-The A35X SHRP project is a separate development effort and remains the reference for the device-specific recovery investigation already performed. Its history includes work derived from an A54X recovery device tree and subsequent A35X adaptations.
+The build runs on your own Linux PC. GitHub Actions and the online Recovery Builder are not required.
 
-That work is useful as a source of device research, observations, and test results. It is **not** an AERA 16.0 device tree, and SHRP/TWRP-specific make variables or product definitions must not be assumed to work in AERA.
+### 1. Prepare an AERA 16.0 source checkout
 
-- A35X SHRP device tree: https://github.com/christiandroid20/shrp_device_samsung_a35x
-- A54X recovery-tree reference: https://github.com/daglaroglou/android_device_samsung_a54x
+Use the official AERA manifest and branch:
 
-## Work still required for AERA 16.0
+~~~bash
+mkdir -p ~/android/AERA_16.0
+cd ~/android/AERA_16.0
+repo init -u https://github.com/AERA-Recovery/android_manifest.git -b aera-16.0
+repo sync -c --force-sync --no-clone-bundle --no-tags -j"$(nproc)"
+~~~
 
-1. Confirm the official AERA manifest, build instructions, required branch, and recovery-core revision.
-2. Inspect the AERA build system and identify its actual device/product integration points.
-3. Create the A35X product files and board configuration from verified requirements rather than guessed or inherited flags.
-4. Audit the exact firmware's boot image, vendor_boot, DTB/DTBO, kernel, fstab, partition map, and module compatibility.
-5. Bring up display, touch, USB, ADB, storage access, and recovery logging independently.
-6. Validate partition mounting and recovery behavior without formatting or modifying userdata.
-7. Investigate FBE decryption, KeyMint, Gatekeeper, and TEEGRIS as a separate stage. A recovery that boots successfully does not necessarily support encrypted-data decryption.
-8. Build, inspect, and test a recovery image only after the configuration and boot chain are understood.
+The full Android/AERA source checkout is large and needs substantial free disk space. Use a Linux filesystem such as ext4 for the source and output trees; avoid building from a FAT/NTFS-mounted workspace.
 
-## Repository policy
+### 2. Add this device tree
 
-- Keep this AERA port independent from SHRP; do not merge the two projects' build files blindly.
-- Add only files whose purpose, source, and compatibility have been checked.
-- Do not commit proprietary Samsung firmware blobs unless redistribution is explicitly authorized.
-- Do not include extracted kernel or firmware binaries until their exact source firmware and redistribution status are documented.
-- Do not change the device bootloader, binary revision, modem, PIT, or partition layout as part of this recovery bring-up.
-- Do not format, wipe, or write to userdata during initial bring-up. Treat userdata inspection as read-only.
-- Never mix kernel, DTB, DTBO, vendor modules, or firmware components from unrelated builds.
-- Keep known-good stock images and a complete matching firmware package available before any device test.
+From the AERA source root:
 
-## Upstream references
+~~~bash
+git clone -b fix/aera-a35x-native-build \
+  https://github.com/christiandroid20/aera_device_samsung_a35x.git \
+  device/samsung/a35x
+~~~
 
-- AERA website: https://aera-recovery.com/
-- AERA documentation: https://aera-recovery.com/wiki/
-- AERA manifest: https://github.com/AERA-Recovery/android_manifest
-- AERA recovery core: https://github.com/AERA-Recovery/android_bootable_recovery
+### 3. Start the local build
 
-## Current deliverable
+Still from the AERA source root:
 
-This repository is currently a clean starting point and documentation record. **There is no AERA device tree, successful AERA build, flashable image, or confirmed on-device AERA boot yet.** Those will be added only after the upstream build requirements and A35X hardware baseline have been verified.
+~~~bash
+bash device/samsung/a35x/tools/build-aera.sh
+~~~
+
+The helper:
+
+1. Checks that the AERA source checkout and A35 device tree exist.
+2. Sets **AERA_BUILD_DEVICE=a35x** before loading the Android build environment.
+3. Selects **twrp_a35x-bp2a-eng**.
+4. Runs the AERA-documented targets **mka adbd recoveryimage**.
+5. Saves the complete console output under **out/logs/**.
+6. Lists recovery-related output files if the build completes.
+
+The expected product output directory is **out/target/product/a35x/**.
+
+### Manual equivalent
+
+~~~bash
+export AERA_BUILD_DEVICE=a35x
+source build/envsetup.sh
+lunch twrp_a35x-bp2a-eng
+mka adbd recoveryimage
+~~~
+
+## Build output versus device readiness
+
+Keep these milestones separate:
+
+1. **Product configuration loads:** lunch recognizes the product.
+2. **Recovery compiles:** mka adbd recoveryimage exits successfully.
+3. **Image is structurally valid:** inspect its boot header, ramdisk, kernel/DTB packaging and size.
+4. **Image boots:** test recovery startup, display, touch, USB/ADB and partition discovery.
+5. **Storage works:** validate read-only access first.
+6. **Decryption works:** validate KeyMint, Gatekeeper, TEEGRIS and FBE independently.
+
+Do not flash an image solely because compilation succeeded. Do not format, wipe or run write-mode filesystem repair on userdata during initial bring-up.
+
+## Known items requiring verification
+
+- The stock boot image examined during earlier work reported header v4. Confirm the exact firmware and target partition layout before treating that as universal.
+- The recovery partition size is currently configured as 100,663,296 bytes. The generated image must fit the actual partition.
+- The existing **mkbootimg.mk** is retained from earlier experiments and is not included by the current product files. Do not assume it participates in the AERA build.
+- Encryption flags enable build-time components; they do not establish working A35 decryption.
+- The 291 kernel modules and all proprietary firmware-derived files need a per-firmware compatibility and redistribution review.
+
+## References
+
+- [AERA Android 16 manifest and build instructions](https://github.com/AERA-Recovery/android_manifest/tree/aera-16.0)
+- [AERA recovery core](https://github.com/AERA-Recovery/android_bootable_recovery/tree/aera-16.0)
+- [AERA OnePlus 13 reference device tree](https://github.com/AERA-Recovery/android_device_oneplus_dodge-AERA/tree/aera-16.0)
+- [AERA OnePlus 15 reference device tree](https://github.com/AERA-Recovery/android_device_oneplus_infiniti-AERA/tree/aera-16.0)
+- [A35X SHRP device tree (separate project)](https://github.com/christiandroid20/shrp_device_samsung_a35x)
