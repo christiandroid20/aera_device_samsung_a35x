@@ -32,6 +32,9 @@ BOARD_KERNEL_IMAGE_NAME := Image
 TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/$(BOARD_KERNEL_IMAGE_NAME)
 TARGET_PREBUILT_DTB := $(DEVICE_PATH)/prebuilt/dtb.img
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
+BOARD_KERNEL_CMDLINE := bootconfig buildtime_bootconfig=enable loop.max_part=7
+# Keep the ramdisk compressor conservative for the A35 recovery partition.
+BOARD_RAMDISK_USE_LZ4 := false
 
 # The supplied A35 boot image examined for this port used header v4.
 # Keep the value explicit so mkbootimg and the recovery core agree.
