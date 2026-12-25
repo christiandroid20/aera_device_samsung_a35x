@@ -61,9 +61,7 @@ echo "Build command completed. Inspecting expected output directory:"
 echo "  ${PRODUCT_OUT}"
 
 if [[ -d "${PRODUCT_OUT}" ]]; then
-    find "${PRODUCT_OUT}" -maxdepth 1 -type f \\
-        \( -name '*recovery*' -o -name 'boot.img' -o -name 'vendor_boot.img' \) \\
-        -printf '%f  %s bytes\\n' | sort
+    find "${PRODUCT_OUT}" -maxdepth 1 -type f \( -name '*recovery*' -o -name 'boot.img' -o -name 'vendor_boot.img' \) -printf '%f  %s bytes\n' | sort
 else
     echo "WARNING: expected product output directory was not found." >&2
     exit 3
