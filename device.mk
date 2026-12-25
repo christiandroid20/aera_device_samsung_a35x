@@ -1,27 +1,21 @@
 #
-# Copyright (C) 2024 The Android Open Source Project
-# Copyright (C) 2024 The TWRP Open Source Project
-#
+# Copyright (C) 2026 Christy Vela
 # SPDX-License-Identifier: Apache-2.0
 #
 
-# Enable project quotas and casefolding for emulated storage without sdcardfs
-$(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
+LOCAL_PATH := device/samsung/a35x
 
-# VNDK
-PRODUCT_TARGET_VNDK_VERSION := 33
+# Galaxy A35 5G shipped with Android 14 (API 34).
+BOARD_SHIPPING_API_LEVEL := 34
+PRODUCT_SHIPPING_API_LEVEL := 34
+PRODUCT_TARGET_VNDK_VERSION := 34
 
-# API
-PRODUCT_SHIPPING_API_LEVEL := 32
-
-# Dynamic partitions
+# Dynamic partitions and fastbootd.
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
+PRODUCT_PACKAGES += fastbootd
 
-# fastbootd
-PRODUCT_PACKAGES += \
-    android.hardware.fastboot@1.0-impl-mock \
-    fastbootd
+# Make device-local Soong modules visible to the product.
+PRODUCT_SOONG_NAMESPACES += $(LOCAL_PATH)
 
-# Screen
-TARGET_SCREEN_WIDTH := 1080
-TARGET_SCREEN_HEIGHT := 2340
+# AERA device-specific UI and behavior settings.
+$(call inherit-product, $(LOCAL_PATH)/aera_a35x.mk)
